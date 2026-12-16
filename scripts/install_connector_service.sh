@@ -104,12 +104,24 @@ Environment=PYTHONPYCACHEPREFIX=/var/cache/sila2-pycache
 EnvironmentFile=-$ENV_FILE
 # Type=notify, the startup timeout, and the watchdog are set by a drop-in that
 # configure_connector_watchdog writes only for releases that support them.
+# A connector that keeps failing is restarted less and less often (10 s at first,
+# then up to every 15 min), so a crash loop can't keep writing to the robot's storage.
+# systemd older than 254 ignores RestartSteps and RestartMaxDelaySec and keeps
+# restarting every 10 s.
 Restart=on-failure
 RestartSec=10
+RestartSteps=6
+RestartMaxDelaySec=15min
 
 [Install]
 WantedBy=multi-user.target
 EOF
+
+# Cap the journal so the connector's logs can't grow without limit.
+JOURNALD_CONF_DIR="${JOURNALD_CONF_DIR:-/etc/systemd/journald.conf.d}"
+mkdir -p "$JOURNALD_CONF_DIR"
+printf '%s\n' '[Journal]' 'SystemMaxUse=200M' > "$JOURNALD_CONF_DIR/sila2-connector.conf"
+systemctl restart systemd-journald
 configure_connector_watchdog() {
     # Releases that report readiness and send heartbeats run as Type=notify with a
     # systemd watchdog; older releases (for example after a rollback) run without it.

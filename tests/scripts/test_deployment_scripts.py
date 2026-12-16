@@ -250,6 +250,7 @@ exit 0
         "FAKE_RUNTIME_ROOT": str(runtime_root),
         "REAL_PYTHON": sys.executable,
         "SYSTEMD_UNIT_DIR": str(systemd_dir),
+        "JOURNALD_CONF_DIR": str(runtime_root / "etc/systemd/journald.conf.d"),
         "FAKE_COMMAND_LOG": str(command_log),
         "FAKE_CONNECTOR_ACTIVE": str(connector_active),
         "FAKE_STOCK_ACTIVE": str(stock_active),
@@ -598,3 +599,16 @@ def test_deploy_cleans_uploads_and_keeps_only_active_and_rollback_releases() -> 
     prune = script.index("for old_release in")
     assert '"$KEEP_ACTIVE" | "$KEEP_PREVIOUS" | "$RELEASE_PATH") continue' in script[prune:]
     assert script.index('ln -sfn "$RELEASE_PATH" "$ACTIVE_PATH"') < prune
+
+
+def test_install_backs_off_restarts_and_caps_the_journal(tmp_path: Path) -> None:
+    result, paths = _install_successfully(tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    runtime_root = paths["active"].parents[1]
+    unit = (runtime_root / "etc/systemd/system/sila2-connector.service").read_text()
+    assert "RestartSteps=6" in unit
+    assert "RestartMaxDelaySec=15min" in unit
+    journald = (runtime_root / "etc/systemd/journald.conf.d/sila2-connector.conf").read_text()
+    assert journald.splitlines() == ["[Journal]", "SystemMaxUse=200M"]
+    assert "systemctl restart systemd-journald" in paths["command_log"].read_text()

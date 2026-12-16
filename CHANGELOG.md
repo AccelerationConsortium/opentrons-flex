@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Storage wear, following an OT-2 whose SD card wore out after its connector
+  crash-looped for a month: `install_connector_service.sh` now backs off restarts
+  of a failing connector (10 s, growing to every 15 min, on systemd 254 or later)
+  and caps the journal at 200 MB. `start_connector.sh` no longer runs
+  `pkill -f 'connector start'`. `flexctl status` shows how many times systemd has
+  restarted the connector. Removed `deploy_executable.sh`, which deployed a
+  one-file PyInstaller binary that nothing in this repo builds. Rerun
+  `install_connector_service.sh` on each Flex to pick up the new unit.
 - Zero-to-use setup: `bootstrap.sh` / `bootstrap.ps1` install uv, Python 3.12,
   the connector and `flexctl`, then run `flexctl setup`, which either starts the
   simulator or finds a Flex (mDNS), installs an SSH key (direct cable, or USB

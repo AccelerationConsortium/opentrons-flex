@@ -388,6 +388,9 @@ def command_status(args: argparse.Namespace, runner: Runner) -> int:
     _validate_host(args.host)
     script = (
         "printf 'service: '; systemctl is-active sila2-connector 2>/dev/null || true; "
+        # Automatic restarts since the service was last started by hand. Above 0 means
+        # the connector has crashed at least once since then.
+        "printf 'restarts: '; systemctl show -p NRestarts --value sila2-connector 2>/dev/null || echo unknown; "
         "printf 'stock robot-server: '; systemctl is-active opentrons-robot-server 2>/dev/null || true; "
         f"printf 'active release: '; readlink -f {ACTIVE_PATH} 2>/dev/null || echo none; "
         f"printf 'config: '; readlink {STATE_DIR}/connector-config.json 2>/dev/null || echo none; "
